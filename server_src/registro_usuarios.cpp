@@ -15,22 +15,9 @@
 #define CABECERA "# gestor-usuarios v1"
 #define VUELTAS_HASH 20000  // para que probar contraseñas a lo bruto sea lento
 #define LARGO_MINIMO 4
+#define LARGO_MAXIMO_NOMBRE 40
 
 namespace {
-
-struct UsuarioInicial {
-    const char* nombre;
-    Rol rol;
-    const char* contrasenia;
-};
-
-// Los usuarios del sistema y su contraseña inicial.
-const UsuarioInicial USUARIOS_INICIALES[] = {
-        {"Santi", Rol::Administrador, "2222"}, {"Debo", Rol::Facturacion, "1111"},
-        {"Depo", Rol::Deposito, "0000"},       {"Nico", Rol::Carga, "3333"},
-        {"Mica", Rol::Carga, "4444"},          {"Vanesa", Rol::Carga, "5555"},
-        {"Lucas", Rol::Carga, "6666"},         {"Fran", Rol::Carga, "7777"},
-};
 
 std::string minusculas(std::string texto) {
     std::transform(texto.begin(), texto.end(), texto.begin(),
@@ -55,13 +42,26 @@ std::string salNueva() {
     return texto.str();
 }
 
-const UsuarioInicial* inicial(const std::string& nombre) {
-    for (const UsuarioInicial& u: USUARIOS_INICIALES) {
-        if (minusculas(u.nombre) == minusculas(nombre)) {
-            return &u;
-        }
+void validarNombre(const std::string& nombre) {
+    if (nombre.empty()) {
+        throw std::invalid_argument("Falta el nombre del usuario.");
     }
-    return nullptr;
+    if (nombre.size() > LARGO_MAXIMO_NOMBRE) {
+        throw std::invalid_argument("El nombre del usuario es demasiado largo.");
+    }
+    if (nombre.find_first_of("\t\r\n") != std::string::npos) {
+        throw std::invalid_argument("El nombre no puede tener tabulaciones ni saltos de línea.");
+    }
+}
+
+void validarContrasenia(const std::string& contrasenia) {
+    if (contrasenia.size() < LARGO_MINIMO) {
+        throw std::invalid_argument("La contraseña tiene que tener al menos " +
+                                    std::to_string(LARGO_MINIMO) + " caracteres.");
+    }
+    if (contrasenia.find_first_of("\t\r\n") != std::string::npos) {
+        throw std::invalid_argument("La contraseña no puede tener tabulaciones ni saltos de línea.");
+    }
 }
 
 }  // namespace
@@ -69,22 +69,6 @@ const UsuarioInicial* inicial(const std::string& nombre) {
 RegistroUsuarios::RegistroUsuarios(const std::string& carpeta):
         ruta((std::filesystem::u8path(carpeta) / NOMBRE_ARCHIVO).u8string()) {
     cargar();
-    // Los que falten (primera vez, o agregados a la lista): con su contraseña inicial.
-    bool agregados = false;
-    for (const UsuarioInicial& u: USUARIOS_INICIALES) {
-        if (buscar(u.nombre) == nullptr) {
-            Usuario nuevo;
-            nuevo.nombre = u.nombre;
-            nuevo.rol = u.rol;
-            ponerContrasenia(nuevo, u.contrasenia);
-            nuevo.debeCambiar = true;
-            usuarios.push_back(nuevo);
-            agregados = true;
-        }
-    }
-    if (agregados) {
-        guardar();
-    }
 }
 
 void RegistroUsuarios::cargar() {
@@ -123,10 +107,6 @@ void RegistroUsuarios::cargar() {
         }
         u.rol = static_cast<Rol>(r);
         u.debeCambiar = debeCambiar == "1";
-        // El rol manda el de la lista del programa (por si se cambió).
-        if (const UsuarioInicial* i = inicial(u.nombre)) {
-            u.rol = i->rol;
-        }
         usuarios.push_back(u);
     }
 }
@@ -179,6 +159,11 @@ ResultadoSesion RegistroUsuarios::iniciar(const std::string& nombre,
                                           const std::string& contrasenia) {
     std::lock_guard<std::mutex> lock(mutex);
     ResultadoSesion resultado;
+    if (usuarios.empty()) {
+        resultado.mensaje = "El sistema todavía no está configurado: cerrá y volvé a abrir el "
+                            "programa para hacer la configuración inicial.";
+        return resultado;
+    }
     Usuario* u = buscar(nombre);
     if (u == nullptr || !contraseniaCorrecta(*u, contrasenia)) {
         resultado.mensaje = "Usuario o contraseña incorrectos.";
@@ -199,18 +184,9 @@ ResultadoSesion RegistroUsuarios::cambiar(const std::string& nombre, const std::
     if (u == nullptr || !contraseniaCorrecta(*u, actual)) {
         throw std::invalid_argument("La contraseña actual no es correcta.");
     }
-    if (nueva.size() < LARGO_MINIMO) {
-        throw std::invalid_argument("La contraseña nueva tiene que tener al menos " +
-                                    std::to_string(LARGO_MINIMO) + " caracteres.");
-    }
+    validarContrasenia(nueva);
     if (nueva == actual) {
         throw std::invalid_argument("La contraseña nueva tiene que ser distinta de la actual.");
-    }
-    if (const UsuarioInicial* i = inicial(u->nombre); i != nullptr && nueva == i->contrasenia) {
-        throw std::invalid_argument("La contraseña nueva no puede ser la inicial.");
-    }
-    if (nueva.find_first_of("\t\r\n") != std::string::npos) {
-        throw std::invalid_argument("La contraseña no puede tener tabulaciones ni saltos de línea.");
     }
     Usuario anterior = *u;
     ponerContrasenia(*u, nueva);
@@ -229,22 +205,112 @@ ResultadoSesion RegistroUsuarios::cambiar(const std::string& nombre, const std::
     return resultado;
 }
 
-void RegistroUsuarios::resetear(const std::string& nombre) {
-    std::lock_guard<std::mutex> lock(mutex);
-    Usuario* u = buscar(nombre);
-    const UsuarioInicial* i = inicial(nombre);
-    if (u == nullptr || i == nullptr) {
-        throw std::invalid_argument("No existe el usuario " + nombre + ".");
-    }
-    Usuario anterior = *u;
-    ponerContrasenia(*u, i->contrasenia);
-    u->debeCambiar = true;
+size_t RegistroUsuarios::administradores() const {
+    return static_cast<size_t>(std::count_if(usuarios.begin(), usuarios.end(), [](const Usuario& u) {
+        return u.rol == Rol::Administrador;
+    }));
+}
+
+void RegistroUsuarios::guardarO(std::vector<Usuario> anterior) {
     try {
         guardar();
     } catch (...) {
-        *u = anterior;
+        usuarios = std::move(anterior);
         throw;
     }
+}
+
+bool RegistroUsuarios::vacio() const {
+    std::lock_guard<std::mutex> lock(mutex);
+    return usuarios.empty();
+}
+
+void RegistroUsuarios::crearAdministradorInicial(const std::string& nombre,
+                                                 const std::string& contrasenia) {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!usuarios.empty()) {
+        throw std::invalid_argument("El sistema ya está configurado: entrá con tu usuario.");
+    }
+    validarNombre(nombre);
+    validarContrasenia(contrasenia);
+    Usuario nuevo;
+    nuevo.nombre = nombre;
+    nuevo.rol = Rol::Administrador;
+    ponerContrasenia(nuevo, contrasenia);
+    nuevo.debeCambiar = false;
+    std::vector<Usuario> anterior = usuarios;
+    usuarios.push_back(nuevo);
+    guardarO(std::move(anterior));
+}
+
+void RegistroUsuarios::crear(const std::string& nombre, Rol rol, const std::string& temporal) {
+    std::lock_guard<std::mutex> lock(mutex);
+    validarNombre(nombre);
+    validarContrasenia(temporal);
+    if (buscar(nombre) != nullptr) {
+        throw std::invalid_argument("Ya existe el usuario " + nombre + ".");
+    }
+    Usuario nuevo;
+    nuevo.nombre = nombre;
+    nuevo.rol = rol;
+    ponerContrasenia(nuevo, temporal);
+    nuevo.debeCambiar = true;
+    std::vector<Usuario> anterior = usuarios;
+    usuarios.push_back(nuevo);
+    guardarO(std::move(anterior));
+}
+
+void RegistroUsuarios::eliminar(const std::string& nombre, const std::string& quien) {
+    std::lock_guard<std::mutex> lock(mutex);
+    Usuario* u = buscar(nombre);
+    if (u == nullptr) {
+        throw std::invalid_argument("No existe el usuario " + nombre + ".");
+    }
+    if (minusculas(u->nombre) == minusculas(quien)) {
+        throw std::invalid_argument("No podés quitar tu propio usuario.");
+    }
+    if (u->rol == Rol::Administrador && administradores() <= 1) {
+        throw std::invalid_argument("Tiene que quedar al menos un administrador.");
+    }
+    std::vector<Usuario> anterior = usuarios;
+    std::string clave = minusculas(u->nombre);
+    usuarios.erase(std::remove_if(usuarios.begin(), usuarios.end(),
+                                  [&](const Usuario& x) { return minusculas(x.nombre) == clave; }),
+                   usuarios.end());
+    guardarO(std::move(anterior));
+}
+
+void RegistroUsuarios::cambiarRol(const std::string& nombre, Rol rol, const std::string& quien) {
+    std::lock_guard<std::mutex> lock(mutex);
+    Usuario* u = buscar(nombre);
+    if (u == nullptr) {
+        throw std::invalid_argument("No existe el usuario " + nombre + ".");
+    }
+    if (u->rol == rol) {
+        return;
+    }
+    if (minusculas(u->nombre) == minusculas(quien)) {
+        throw std::invalid_argument("No podés cambiar tu propio rol.");
+    }
+    if (u->rol == Rol::Administrador && administradores() <= 1) {
+        throw std::invalid_argument("Tiene que quedar al menos un administrador.");
+    }
+    std::vector<Usuario> anterior = usuarios;
+    u->rol = rol;
+    guardarO(std::move(anterior));
+}
+
+void RegistroUsuarios::resetear(const std::string& nombre, const std::string& temporal) {
+    std::lock_guard<std::mutex> lock(mutex);
+    Usuario* u = buscar(nombre);
+    if (u == nullptr) {
+        throw std::invalid_argument("No existe el usuario " + nombre + ".");
+    }
+    validarContrasenia(temporal);
+    std::vector<Usuario> anterior = usuarios;
+    ponerContrasenia(*u, temporal);
+    u->debeCambiar = true;
+    guardarO(std::move(anterior));
 }
 
 std::vector<InfoUsuario> RegistroUsuarios::listar() const {

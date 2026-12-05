@@ -10,6 +10,7 @@ constexpr long long UMBRAL_LENTO_MS = 300;
 }  // namespace
 
 #include <exception>
+#include <stdexcept>
 #include <utility>
 
 #include "bitacora.h"
@@ -30,12 +31,14 @@ std::string describir(const Pedido& pedido) {
 
 ManejadorCliente::ManejadorCliente(Socket peer, RegistroPedidos& registro,
                                    RegistroFacturas& facturas, RegistroCompras& compras,
-                                   RegistroUsuarios& usuarios, const Distribucion& distribucion):
+                                   RegistroUsuarios& usuarios, RegistroCatalogo& catalogo,
+                                   const Distribucion& distribucion):
         protocolo(std::move(peer)),
         registro(registro),
         facturas(facturas),
         compras(compras),
         usuarios(usuarios),
+        catalogo(catalogo),
         distribucion(distribucion) {
     direccion = protocolo.direccionRemota();
     nombre = direccion;
@@ -101,19 +104,80 @@ Respuesta ManejadorCliente::cambiarContrasenia(const Comando& comando) {
     return {true, "Contraseña cambiada.", 0};
 }
 
-Respuesta ManejadorCliente::resetearContrasenia(const std::string& otro) {
-    if (!puede({})) {
-        return sinPermiso();
+Respuesta ManejadorCliente::pedirCatalogo() const {
+    return {true, catalogo.texto(), usuarios.vacio() ? 1u : 0u};
+}
+
+namespace {
+
+Rol rolDeTexto(const std::string& texto) {
+    if (texto.size() != 1 || texto[0] < '0' || texto[0] > '0' + static_cast<int>(Rol::Facturacion)) {
+        throw std::invalid_argument("Rol inválido.");
     }
+    return static_cast<Rol>(texto[0] - '0');
+}
+
+}  // namespace
+
+Respuesta ManejadorCliente::administrar(const Comando& comando) {
+    const std::string& otro = comando.usuario;
     try {
-        usuarios.resetear(otro);
-    } catch (const std::exception& e) {
+        if (comando.operacion == Operacion::ConfiguracionInicial) {
+            // Sin sesión: sólo se puede mientras el sistema no tenga ningún usuario. Primero
+            // se valida el catálogo, así un error no deja el administrador creado a medias.
+            if (!usuarios.vacio()) {
+                return {false, "El sistema ya está configurado: entrá con tu usuario.", 0};
+            }
+            catalogo::desdeTexto(comando.texto);
+            usuarios.crearAdministradorInicial(texto::recortar(otro), comando.contrasenia);
+            catalogo.guardar(comando.texto);
+            bitacora::anotar("Configuración inicial desde " + direccion + ": administrador " +
+                             texto::recortar(otro) + ".");
+            return {true, "Sistema configurado.", 0};
+        }
+        if (!puede({})) {
+            return sinPermiso();
+        }
+        switch (comando.operacion) {
+            case Operacion::GuardarCatalogo:
+                catalogo.guardar(comando.texto);
+                bitacora::anotar(nombre + " cambió las empresas y los vendedores.");
+                return {true, "Empresas y vendedores guardados.", 0};
+            case Operacion::CrearUsuario: {
+                Rol nuevoRol = rolDeTexto(comando.texto);
+                usuarios.crear(texto::recortar(otro), nuevoRol, comando.contrasenia);
+                bitacora::anotar(nombre + " creó el usuario " + texto::recortar(otro) + " (" +
+                                 rol::nombre(nuevoRol) + ").");
+                return {true, "Usuario " + texto::recortar(otro) + " creado. Al entrar le va a "
+                              "pedir elegir su contraseña.",
+                        0};
+            }
+            case Operacion::EliminarUsuario:
+                usuarios.eliminar(otro, usuario);
+                bitacora::anotar(nombre + " quitó el usuario " + otro + ".");
+                return {true, "Usuario " + otro + " quitado.", 0};
+            case Operacion::CambiarRolUsuario: {
+                Rol nuevoRol = rolDeTexto(comando.texto);
+                usuarios.cambiarRol(otro, nuevoRol, usuario);
+                bitacora::anotar(nombre + " cambió el rol de " + otro + " a " +
+                                 rol::nombre(nuevoRol) + ".");
+                return {true, otro + " ahora es " + rol::nombre(nuevoRol) + ".", 0};
+            }
+            case Operacion::ResetearConTemporal:
+                usuarios.resetear(otro, comando.contrasenia);
+                bitacora::anotar(nombre + " reseteó la contraseña de " + otro + ".");
+                return {true, "Contraseña de " + otro + " reseteada. Al entrar le va a pedir "
+                              "una nueva.",
+                        0};
+            default:
+                return {false, "Operación inválida.", 0};
+        }
+    } catch (const std::invalid_argument& e) {
         return {false, e.what(), 0};
+    } catch (const std::exception& e) {
+        bitacora::anotar(std::string("Error de configuración: ") + e.what());
+        return {false, std::string("No se pudo guardar: ") + e.what(), 0};
     }
-    bitacora::anotar(usuario + " reseteó la contraseña de " + otro + ".");
-    return {true, "La contraseña de " + otro + " volvió a la inicial. Al entrar le va a pedir "
-                  "una nueva.",
-            0};
 }
 
 void ManejadorCliente::iniciar() { hilo = std::thread(&ManejadorCliente::atender, this); }
@@ -361,7 +425,21 @@ void ManejadorCliente::procesar(const Comando& comando) {
             protocolo.enviarRespuesta(cambiarContrasenia(comando));
             break;
         case Operacion::ResetearContrasenia:
-            protocolo.enviarRespuesta(resetearContrasenia(comando.usuario));
+            protocolo.enviarRespuesta({false,
+                                       "Este programa es de una versión anterior: cerralo y "
+                                       "volvé a abrirlo para actualizarlo.",
+                                       0});
+            break;
+        case Operacion::PedirCatalogo:
+            protocolo.enviarRespuesta(pedirCatalogo());
+            break;
+        case Operacion::ConfiguracionInicial:
+        case Operacion::GuardarCatalogo:
+        case Operacion::CrearUsuario:
+        case Operacion::EliminarUsuario:
+        case Operacion::CambiarRolUsuario:
+        case Operacion::ResetearConTemporal:
+            protocolo.enviarRespuesta(administrar(comando));
             break;
         case Operacion::ListarUsuarios:
             protocolo.enviarUsuarios(puede({}) ? usuarios.listar() : std::vector<InfoUsuario>{});

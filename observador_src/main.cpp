@@ -12,8 +12,8 @@
  *     servidor=192.168.0.15
  *     puerto=47100
  *     clave=<la que dio el servidor>
- *     carpeta=FERRECENTRO S.R.L.|C:\Facturas\Ferrecentro
- *     carpeta=RODINIA S.A.|C:\Facturas\Rodinia
+ *     carpeta=EMPRESA EJEMPLO S.R.L.|C:\Facturas\Ejemplo
+ *     carpeta=OTRA EMPRESA S.A.|C:\Facturas\Otra
  *
  * Cada pocos segundos recorre las carpetas (con subcarpetas). Un PDF que no conoce, y que no
  * cambió desde la vuelta anterior (o sea, que ya se terminó de escribir), se lo consulta al

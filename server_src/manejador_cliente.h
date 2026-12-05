@@ -9,6 +9,7 @@
 #include "../common_src/socket.h"
 
 #include "distribucion.h"
+#include "registro_catalogo.h"
 #include "registro_compras.h"
 #include "registro_facturas.h"
 #include "registro_pedidos.h"
@@ -22,6 +23,7 @@ private:
     RegistroFacturas& facturas;
     RegistroCompras& compras;
     RegistroUsuarios& usuarios;
+    RegistroCatalogo& catalogo;
     const Distribucion& distribucion;
 
     // IP del cliente (y, con sesión, el usuario), para los mensajes.
@@ -40,7 +42,9 @@ private:
 
     ResultadoSesion iniciarSesion(const std::string& usuario, const std::string& contrasenia);
     Respuesta cambiarContrasenia(const Comando& comando);
-    Respuesta resetearContrasenia(const std::string& usuario);
+    // Catálogo y usuarios: configuración inicial y operaciones del administrador.
+    Respuesta pedirCatalogo() const;
+    Respuesta administrar(const Comando& comando);
 
     std::thread hilo;
     std::atomic<bool> terminado{false};
@@ -91,7 +95,7 @@ private:
 public:
     ManejadorCliente(Socket peer, RegistroPedidos& registro, RegistroFacturas& facturas,
                      RegistroCompras& compras, RegistroUsuarios& usuarios,
-                     const Distribucion& distribucion);
+                     RegistroCatalogo& catalogo, const Distribucion& distribucion);
 
     ManejadorCliente(const ManejadorCliente&) = delete;
     ManejadorCliente& operator=(const ManejadorCliente&) = delete;

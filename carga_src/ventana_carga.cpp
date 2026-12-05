@@ -30,6 +30,7 @@
 #include <QCoreApplication>
 #include <QProcess>
 #include <QMessageBox>
+#include <QTimer>
 #include <QMimeData>
 #include <QNetworkInterface>
 #include <QPainter>
@@ -60,12 +61,14 @@
 #include "reporte_pedidos.h"
 #include "facturas.h"
 #include "pestania_usuarios.h"
+#include "configuracion_sistema.h"
 #include "estadisticas.h"
 
 using visual::qs;
 
 #define INTERVALO_MS 1000  // cada cuánto se fija si hay cambios (es una consulta mínima)
 #define DURACION_MENSAJE_MS 8000
+#define INTERVALO_CATALOGO_MS 60000  // cada cuánto se vuelve a pedir el catálogo
 #define PESTANIA_PANTALLA 0
 #define PESTANIA_HISTORIAL 1
 
@@ -174,6 +177,25 @@ VentanaCarga::VentanaCarga(const QString& host, const QString& puerto, ModoCarga
     // Si la PC principal publica una versión nueva, se cierra y se vuelve a abrir actualizado
     // (no en medio de un formulario ni con un cambio sin confirmar).
     new ReinicioAutomatico(cliente, [this] { return !pendientes.empty(); }, this);
+
+    // Vendedores y empresas: si el administrador los cambia en otra PC, acá se ven en el
+    // próximo refresco (las pestañas de empresas, al volver a abrir el programa).
+    auto* refrescoCatalogo = new QTimer(this);
+    refrescoCatalogo->setInterval(INTERVALO_CATALOGO_MS);
+    connect(refrescoCatalogo, &QTimer::timeout, this,
+            [this] { pedidoCatalogo = cliente.pedirCatalogo(); });
+    refrescoCatalogo->start();
+    connect(&cliente, &ClienteServidor::respuestaRecibida, this,
+            [this](quint64 id, bool exito, const QString& mensaje, quint32) {
+                if (id != pedidoCatalogo || !exito) {
+                    return;
+                }
+                try {
+                    catalogo::establecer(catalogo::desdeTexto(mensaje.toStdString()));
+                } catch (const std::exception&) {
+                    // Catálogo inválido: se sigue con el que había.
+                }
+            });
     connect(&cliente, &ClienteServidor::pedidosRecibidos, this,
             [this](const std::vector<Pedido>& recibidos) {
                 pedidosServidor = recibidos;
@@ -409,22 +431,17 @@ void VentanaCarga::construir() {
                 [this] { actualizarEstadisticas(estadisticaVisible()); });
     }
     if (modo == ModoCarga::Facturacion || administrador) {
-        // Una pestaña de facturas por empresa, cada una con su carpeta.
-        const struct {
-            const char* clave;
-            const char* empresa;
-            const char* titulo;
-        } empresas[] = {{"ferrecentro", "FERRECENTRO S.R.L.", "Facturas Ferrecentro"},
-                        {"rodinia", "RODINIA S.A.", "Facturas Rodinia"}};
-        for (const auto& e: empresas) {
-            auto* pestania = new PestaniaFacturas(cliente, e.clave, e.empresa);
-            // Santi (administrador) ve en azul las pagadas que todavía no vio.
+        // Una pestaña de facturas por empresa del catálogo, cada una con su carpeta.
+        for (const Empresa& e: catalogo::actual().empresas) {
+            auto* pestania = new PestaniaFacturas(cliente, qs(catalogo::claveEmpresa(e)),
+                                                  qs(e.nombre));
+            // El administrador ve en azul las pagadas que todavía no vio.
             if (administrador) {
                 pestania->resaltarPagadasNuevas(cliente.usuario());
             }
             facturas.push_back(pestania);
-            pestanias->addTab(pestania, e.titulo);
-            QString titulo = e.titulo;
+            QString titulo = "Facturas " + qs(e.titulo);
+            pestanias->addTab(pestania, titulo);
             connect(pestania, &PestaniaFacturas::nuevasCambiaron, this,
                     [this, pestania, titulo](int nuevas) {
                         // Por la pestaña misma (los índices cambian si se agregan o quitan).
@@ -443,6 +460,7 @@ void VentanaCarga::construir() {
     }
     if (administrador) {
         pestanias->addTab(new PestaniaUsuarios(cliente), "Usuarios");
+        pestanias->addTab(new PestaniaConfiguracion(cliente), "Configuración");
     }
     connect(pestanias, &QTabWidget::currentChanged, this, &VentanaCarga::actualizarAcciones);
     connect(pestanias, &QTabWidget::currentChanged, this,

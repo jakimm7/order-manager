@@ -33,7 +33,7 @@ struct Factura {
     std::string letra;   // "A", "B", "X"...
     std::string numero;  // "0010-00003669"
     std::string fecha;   // dd/mm/aaaa (la del comprobante)
-    std::string empresa;  // quien factura: "FERRECENTRO S.R.L.", "RODINIA S.A."; vacío si no dice
+    std::string empresa;  // quien factura: "EMPRESA EJEMPLO S.R.L."; vacío si no dice
     std::string razonSocial;  // el cliente
     std::string vendedor;     // iniciales
     std::string ordenCompra;  // si figura en el comprobante

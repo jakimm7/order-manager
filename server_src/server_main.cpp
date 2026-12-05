@@ -11,6 +11,7 @@
 #include "registro_facturas.h"
 #include "registro_pedidos.h"
 #include "registro_usuarios.h"
+#include "registro_catalogo.h"
 #include "servidor.h"
 #include "distribucion.h"
 #include "../common_src/actualizacion.h"
@@ -28,6 +29,10 @@ int main(int argc, char* argv[]) {
     const std::string& rutaArchivo = argumentos[2];
 
     try {
+        // Primero el catálogo: los registros lo usan al cargar (para reconocer vendedores).
+        RegistroCatalogo catalogo(
+                std::filesystem::absolute(archivos::ruta(rutaArchivo)).parent_path().u8string());
+
         RegistroPedidos registro(rutaArchivo);
         if (!registro.copiaDelFormatoAnterior().empty()) {
             bitacora::anotar("El archivo era de una versión anterior y se convirtió. Copia "
@@ -50,7 +55,14 @@ int main(int argc, char* argv[]) {
         RegistroUsuarios usuarios(
                 std::filesystem::absolute(archivos::ruta(rutaArchivo)).parent_path().u8string());
 
-        Servidor servidor(puerto.c_str(), registro, facturas, compras, usuarios, distribucion);
+        if (usuarios.vacio()) {
+            bitacora::anotar("Todavía no hay usuarios: abrí el programa de carga para hacer la "
+                             "configuración inicial (crear el administrador, las empresas y los "
+                             "vendedores).");
+        }
+
+        Servidor servidor(puerto.c_str(), registro, facturas, compras, usuarios, catalogo,
+                          distribucion);
         servidor.iniciar();
         bitacora::anotar("Servidor de pedidos escuchando en el puerto " + puerto + ". Pedidos: " +
                          std::to_string(registro.cantidad()) + " (" +

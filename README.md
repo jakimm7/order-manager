@@ -32,7 +32,7 @@ Está pensado para varias PCs con Windows 10/11 en la misma LAN: una PC principa
 - Reporte de pedidos pendientes con fecha estimada de entrega.
 
 ### Usuarios y roles
-Inicio de sesión con usuario y contraseña (hash SHA-256 con sal e iteraciones). Lo que se ve depende del rol:
+Inicio de sesión con usuario y contraseña (hash SHA-256 con sal e iteraciones). El administrador agrega y quita usuarios, les cambia el rol y les resetea la contraseña con una temporal que se pide cambiar al entrar. Lo que se ve depende del rol:
 
 | Rol | Puede |
 |---|---|
@@ -47,6 +47,9 @@ Inicio de sesión con usuario y contraseña (hash SHA-256 con sal e iteraciones)
 - **Respaldos diarios** automáticos de las bases.
 - **Actualización automática**: el servidor reparte la versión nueva a las demás PCs; los programas abiertos se cierran y se vuelven a abrir solos, sin pedir de nuevo la contraseña.
 - Tema claro / oscuro.
+
+### Configuración por instalación
+Ningún dato propio de la empresa está en el código: usuarios, empresas que facturan y vendedores se cargan **la primera vez que se abre el programa** (ver [Primer uso](#primer-uso)) y se guardan sólo en la PC principal.
 
 ---
 
@@ -116,6 +119,16 @@ El script instala las dependencias (gcc, CMake, Ninja, Qt6, poppler), compila, j
 
 ## Uso
 
+### Primer uso
+
+Con el servidor recién instalado (sin usuarios), el programa de carga muestra un **asistente de configuración inicial** en lugar del inicio de sesión:
+
+1. Crear el usuario **administrador** y su contraseña.
+2. Cargar las **empresas** que facturan (nombre como figura en las facturas y un nombre corto para la pestaña).
+3. Cargar los **vendedores** (iniciales, nombre y número con el que figuran en las notas de pedido).
+
+Después, el administrador puede cambiar todo desde las pestañas **Usuarios** y **Configuración**.
+
 ### Windows
 
 1. **PC principal**: `1 - Iniciar servidor.bat` (abre el servidor minimizado; se cierra escribiendo `q` y Enter en su ventana).
@@ -133,7 +146,7 @@ observador [carpeta de configuración]
 actualizar <host> <puerto>
 ```
 
-Los datos del servidor (`pedidos.db`, `facturas.db`, `usuarios.db`, `notas/`, `pdf_facturas/`, `pdf_compras/`, `respaldos/`) quedan en la carpeta de `pedidos.db`.
+Los datos del servidor (`pedidos.db`, `facturas.db`, `usuarios.db`, `catalogo.db`, `notas/`, `pdf_facturas/`, `pdf_compras/`, `respaldos/`) quedan en la carpeta de `pedidos.db`. Ninguno se reparte a las demás PCs ni se sube al repositorio.
 
 ---
 
@@ -151,3 +164,21 @@ Los datos del servidor (`pedidos.db`, `facturas.db`, `usuarios.db`, `notas/`, `p
 ├── third_party/sqlite/ SQLite
 └── windows/            Scripts .bat y script de empaquetado
 ```
+
+---
+
+## Adaptarlo a otra empresa
+
+Usuarios, empresas, vendedores y apodos se configuran desde el programa (ver [Primer uso](#primer-uso)), sin tocar el código. Lo que sí depende del formato de los documentos de cada empresa es la **lectura de PDF**:
+
+- `app_src/nota_pedido.cpp`: nota de pedido (número, fecha, cliente, vendedor, orden de compra, subtotal).
+- `app_src/factura_pdf.cpp`: facturas, notas de crédito/débito y proformas.
+- `app_src/orden_compra_pdf.cpp`: órdenes de compra.
+
+Si tus PDF tienen otro formato, esos son los archivos a ajustar. Los pedidos también se pueden cargar a mano, sin PDF.
+
+---
+
+## Licencia
+
+[MIT](LICENSE): se puede usar, copiar, modificar y distribuir libremente, también con fines comerciales, manteniendo el aviso de copyright. SQLite (`third_party/sqlite/`) es de dominio público; Qt6 se usa bajo LGPL v3 con enlace dinámico.

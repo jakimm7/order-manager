@@ -183,8 +183,15 @@ public:
     ResultadoSesion iniciarSesion(const std::string& usuario, const std::string& contrasenia);
     Respuesta cambiarContrasenia(const std::string& usuario, const std::string& actual,
                                  const std::string& nueva);
-    Respuesta resetearContrasenia(const std::string& usuario);
     std::vector<InfoUsuario> listarUsuarios();
+
+    // Catálogo de empresas y vendedores (ver Operacion::PedirCatalogo).
+    Respuesta pedirCatalogo();
+
+    // ConfiguracionInicial, GuardarCatalogo, CrearUsuario, EliminarUsuario, CambiarRolUsuario
+    // y ResetearConTemporal (lo que no use la operación va vacío).
+    Respuesta administrar(Operacion operacion, const std::string& usuario,
+                          const std::string& contrasenia, const std::string& texto);
 
     // Lo que cambió desde `versionConocida` (0: todo).
     CambiosPedidos listarCambios(uint32_t versionConocida);

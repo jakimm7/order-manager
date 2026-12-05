@@ -17,7 +17,7 @@ struct LecturaFactura {
 };
 
 /*
- * Lee una factura, nota de crédito/débito o proforma de FERRECENTRO / RODINIA (PDF con texto,
+ * Lee una factura, nota de crédito/débito o proforma de las empresas (PDF con texto,
  * como los que guarda el sistema de facturación). Toma tipo, letra, número, fecha, empresa,
  * razón social del cliente, orden de compra y neto:
  *  - Facturas: el SUBTOTAL (sin IVA). La fecha viene como dd/mm/aaaa.
@@ -25,7 +25,7 @@ struct LecturaFactura {
  *    es ambigua (los dos números hasta 12) se toma la que quede más cerca de
  *    `fechaReferencia` (la fecha del archivo, dd/mm/aaaa).
  * Lo que no esté en el texto se intenta sacar del nombre del archivo
- * ("FC-001000003669A_ISCOT_SERVICES_S_A_-_CARGADO.PDF", "fp-x_108_baeza_luis_-_CARGADO.pdf").
+ * ("FC-001000003669A_CLIENTE_EJEMPLO_S_A_-_CARGADO.PDF", "fp-x_108_perez_juan_-_CARGADO.pdf").
  *
  * `factura.archivo` queda con el nombre del archivo (sin carpeta).
  * Lanza ErrorNotaPedido si el PDF no se puede leer.

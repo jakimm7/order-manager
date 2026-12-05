@@ -27,7 +27,7 @@ struct InfoUsuario {
 struct ResultadoSesion {
     bool exito = false;
     std::string mensaje;
-    std::string usuario;  // como está escrito en el servidor ("Santi")
+    std::string usuario;  // como está escrito en el servidor ("Juan")
     Rol rol = Rol::Carga;
     bool debeCambiar = false;  // tiene que cambiar la contraseña antes de seguir
 };

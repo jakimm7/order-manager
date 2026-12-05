@@ -9,12 +9,13 @@
 
 Servidor::Servidor(const char* puerto, RegistroPedidos& registro, RegistroFacturas& facturas,
                    RegistroCompras& compras, RegistroUsuarios& usuarios,
-                   const Distribucion& distribucion):
+                   RegistroCatalogo& catalogo, const Distribucion& distribucion):
         aceptador(puerto),
         registro(registro),
         facturas(facturas),
         compras(compras),
         usuarios(usuarios),
+        catalogo(catalogo),
         distribucion(distribucion) {}
 
 void Servidor::iniciar() { hilo = std::thread(&Servidor::aceptar, this); }
@@ -25,7 +26,8 @@ void Servidor::aceptar() {
             Socket peer = aceptador.accept();
             limpiarTerminados();
             auto cliente = std::make_unique<ManejadorCliente>(std::move(peer), registro, facturas,
-                                                             compras, usuarios, distribucion);
+                                                             compras, usuarios, catalogo,
+                                                             distribucion);
             cliente->iniciar();
             clientes.push_back(std::move(cliente));
         } catch (const std::exception& e) {

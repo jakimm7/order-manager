@@ -32,8 +32,8 @@ std::string columna(const std::string& s, size_t ancho);
 // "1 pedido", "2 pedidos".
 std::string plural(size_t cantidad, const std::string& singular, const std::string& plural);
 
-// Razón social para comparar: mayúsculas sin acentos y sólo letras y números ("Iscot
-// Services S.A." y "ISCOT SERVICES S A" dan "ISCOTSERVICESSA").
+// Razón social para comparar: mayúsculas sin acentos y sólo letras y números ("Cliente
+// Ejemplo S.A." y "CLIENTE EJEMPLO S A" dan "CLIENTEEJEMPLOSA").
 std::string claveRazonSocial(const std::string& s);
 
 }  // namespace texto

@@ -66,3 +66,17 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Datos de cada instalación (pedidos, usuarios, catálogo, PDFs): nunca al repositorio
+*.db
+*.db-shm
+*.db-wal
+notas/
+pdf_facturas/
+pdf_compras/
+respaldos/
+tmp_observador/
+observador*.txt
+servidor de carga.txt
+version.txt
+dist/

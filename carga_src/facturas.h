@@ -27,7 +27,8 @@ class QTableWidget;
 class QTimer;
 
 /*
- * Pestañas "Facturas Ferrecentro" / "Facturas Rodinia" (PC de facturación y la principal).
+ * Pestañas "Facturas <empresa>", una por cada empresa del catálogo (PC de facturación y la
+ * principal).
  *
  * Los PDF los levanta el OBSERVADOR (observador.exe), un programa oculto que corre siempre en
  * la PC donde se guardan las facturas y se los manda al servidor; el servidor los lee, descarta
@@ -96,8 +97,8 @@ class PestaniaFacturas: public QWidget {
     Q_OBJECT
 
 public:
-    // Una pestaña por empresa: `clave` para sus ajustes ("ferrecentro"), `empresa` como figura en
-    // las facturas ("FERRECENTRO S.R.L."). Muestra sólo las facturas de esa empresa.
+    // Una pestaña por empresa: `clave` para sus ajustes ("ejemplo"), `empresa` como figura en
+    // las facturas ("EMPRESA EJEMPLO S.R.L."). Muestra sólo las facturas de esa empresa.
     PestaniaFacturas(ClienteServidor& cliente, const QString& clave, const QString& empresa,
                      QWidget* parent = nullptr);
 

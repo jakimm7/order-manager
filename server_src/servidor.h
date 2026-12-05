@@ -9,6 +9,7 @@
 #include "../common_src/socket.h"
 
 #include "manejador_cliente.h"
+#include "registro_catalogo.h"
 #include "registro_compras.h"
 #include "registro_facturas.h"
 #include "registro_pedidos.h"
@@ -25,6 +26,7 @@ private:
     RegistroFacturas& facturas;
     RegistroCompras& compras;
     RegistroUsuarios& usuarios;
+    RegistroCatalogo& catalogo;
     const Distribucion& distribucion;
     std::atomic<bool> activo{true};
 
@@ -43,7 +45,7 @@ public:
     // Empieza a escuchar en el puerto. Lanza si el puerto está ocupado.
     Servidor(const char* puerto, RegistroPedidos& registro, RegistroFacturas& facturas,
              RegistroCompras& compras, RegistroUsuarios& usuarios,
-             const Distribucion& distribucion);
+             RegistroCatalogo& catalogo, const Distribucion& distribucion);
 
     Servidor(const Servidor&) = delete;
     Servidor& operator=(const Servidor&) = delete;

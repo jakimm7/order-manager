@@ -88,6 +88,9 @@ private:
     std::vector<Pedido> archivados;
     bool conArchivados = false;
     quint64 pedidoDeArchivados = 0;
+    // Pedido del catálogo de empresas y vendedores (se refresca cada tanto, por si el
+    // administrador lo cambió desde otra PC).
+    quint64 pedidoCatalogo = 0;
     QCheckBox* casillaArchivados = nullptr;
     QLabel* etiquetaArchivados = nullptr;
     void juntarPedidos();

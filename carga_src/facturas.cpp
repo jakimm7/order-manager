@@ -76,10 +76,9 @@ constexpr int ESTADO_MS = 10000;
 constexpr int SIN_SENAL_S = 120;
 
 // Vendedores cuyas facturas van a la solapa "Ignorados" (no suman en los totales). Ninguno por
-// ahora: Vanesa (VD), que antes estaba acá, tiene su propia solapa.
+// ahora. (Los que tienen la solapa siempre, aunque en el mes no tengan facturas, se marcan en
+// el catálogo: Vendedor::solapaFija.)
 const std::set<std::string> VENDEDORES_IGNORADOS = {};
-// Vendedores cuya solapa está siempre, aunque en el mes no tengan facturas.
-const std::set<std::string> SOLAPA_SIEMPRE = {"VD"};
 // Dato de la solapa "Ignorados" en la barra de vendedores.
 const char* const SOLAPA_IGNORADOS = "#ignorados";
 
@@ -182,8 +181,6 @@ struct ConfigObservador {
 // Si ya se pidió la clave del observador (las dos pestañas comparten el mismo observador).
 bool pidiendoClave = false;
 
-const char* const EMPRESAS[] = {"FERRECENTRO S.R.L.", "RODINIA S.A."};
-
 const char* const MESES[] = {"Enero",      "Febrero", "Marzo",     "Abril",
                              "Mayo",       "Junio",   "Julio",     "Agosto",
                              "Septiembre", "Octubre", "Noviembre", "Diciembre"};
@@ -227,8 +224,8 @@ std::set<QString> clavesOrdenCompra(const std::string& orden) {
     return claves;
 }
 
-// Cliente para comparar: sin mayúsculas, acentos, puntos ni espacios ("ISCOT SERVICES S.A."
-// y "Iscot Services S A" son el mismo).
+// Cliente para comparar: sin mayúsculas, acentos, puntos ni espacios ("CLIENTE EJEMPLO S.A."
+// y "Cliente Ejemplo S A" son el mismo).
 QString claveCliente(const std::string& razonSocial) {
     QString clave = claveDeNombre(qs(razonSocial));
     clave.remove(QRegularExpression("[^a-z0-9]"));
@@ -622,8 +619,8 @@ void DialogoFactura::construir(const Factura& factura, bool nueva) {
     empresa = new QComboBox();
     empresa->setEditable(true);
     empresa->addItem("");
-    for (const char* e: EMPRESAS) {
-        empresa->addItem(e);
+    for (const Empresa& e: catalogo::actual().empresas) {
+        empresa->addItem(qs(e.nombre));
     }
     empresa->setCurrentText(qs(factura.empresa));
     formulario->addRow("Empresa:", empresa);
@@ -1658,10 +1655,13 @@ void PestaniaFacturas::llenarVendedores() {
     vendedores->setTabData(0, QString());
     // En el orden de la lista de vendedores; después los que no estén en la lista.
     std::vector<std::string> orden;
-    for (const std::string& iniciales: SOLAPA_SIEMPRE) {
-        cantidades[iniciales] += 0;  // que tenga solapa aunque sea con 0
+    const std::vector<Vendedor> lista = vendedores::todos();
+    for (const Vendedor& v: lista) {
+        if (v.solapaFija) {
+            cantidades[v.iniciales] += 0;  // que tenga solapa aunque sea con 0
+        }
     }
-    for (const Vendedor& v: vendedores::todos()) {
+    for (const Vendedor& v: lista) {
         if (cantidades.count(v.iniciales) > 0) {
             orden.push_back(v.iniciales);
         }
@@ -1672,8 +1672,8 @@ void PestaniaFacturas::llenarVendedores() {
         }
     }
     for (const std::string& iniciales: orden) {
-        const Vendedor* v = vendedores::porIniciales(iniciales);
-        QString nombre = v != nullptr ? qs(v->nombre) : qs(iniciales);
+        std::optional<Vendedor> v = vendedores::porIniciales(iniciales);
+        QString nombre = v ? qs(v->nombre) : qs(iniciales);
         int indice = vendedores->addTab(QString("%1 (%2)").arg(nombre).arg(cantidades[iniciales]));
         vendedores->setTabData(indice, qs(iniciales));
         vendedores->setTabToolTip(indice, descripcionVendedor(iniciales));

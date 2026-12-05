@@ -33,7 +33,8 @@ enum class Operacion : uint8_t {
     // para cambiar algo hay que iniciar sesión, y cada rol puede hacer lo suyo.
     IniciarSesion = 0x10,        // usuario y contraseña -> ResultadoSesion
     CambiarContrasenia = 0x11,   // usuario, actual y nueva -> Respuesta (y deja la sesión iniciada)
-    ResetearContrasenia = 0x12,  // usuario -> Respuesta (sólo el administrador)
+    // Ya no se usa (ver ResetearConTemporal): el servidor responde que hay que actualizar.
+    ResetearContrasenia = 0x12,  // usuario -> Respuesta
     ListarUsuarios = 0x13,       // -> lista de usuarios (sólo el administrador)
     // Observador de facturas: programa oculto en la PC donde se guardan los PDF, que le manda
     // al servidor cada archivo nuevo. No inicia sesión: se identifica con una clave que le da
@@ -58,6 +59,23 @@ enum class Operacion : uint8_t {
     // pedido (formato en reporte.h). Agregadas sin cambiar la versión del protocolo.
     PedirDatosReporte = 0x22,    // ids ("1,5,23") -> Respuesta (mensaje = datos)
     GuardarDatosReporte = 0x23,  // datos -> Respuesta
+    // Configuración de cada instalación (catálogo de empresas y vendedores, y usuarios): nada
+    // de eso está en el código. Agregadas sin cambiar la versión del protocolo.
+    // Sin sesión: -> Respuesta (mensaje = catálogo en texto, ver catalogo.h; idPedido = 1 si
+    // el sistema todavía no tiene usuarios y hay que hacer la configuración inicial).
+    PedirCatalogo = 0x24,
+    // Todas las que siguen mandan usuario, contraseña y texto (vacíos si no se usan) y
+    // responden con Respuesta.
+    // Sólo si todavía no hay ningún usuario: crea el administrador (usuario y contraseña) y
+    // guarda el catálogo (texto).
+    ConfiguracionInicial = 0x25,
+    GuardarCatalogo = 0x26,     // [administrador] texto = catálogo
+    CrearUsuario = 0x27,        // [administrador] usuario, contraseña temporal, texto = rol
+    EliminarUsuario = 0x28,     // [administrador] usuario
+    CambiarRolUsuario = 0x29,   // [administrador] usuario, texto = rol
+    // [administrador] usuario y contraseña temporal (que pide cambiar al entrar). Reemplaza a
+    // ResetearContrasenia, que volvía a una contraseña inicial fija.
+    ResetearConTemporal = 0x2A,
 };
 
 // Un PDF de la carpeta de facturas, como lo ve el observador.
@@ -110,7 +128,7 @@ struct Comando {
 
     // Observador (0x14 a 0x1A).
     std::string clave;    // la del observador
-    std::string empresa;  // "FERRECENTRO S.R.L."
+    std::string empresa;  // "EMPRESA EJEMPLO S.R.L."
     std::string carpeta;  // la que mira (para mostrarla)
     std::string archivo;  // EntregarArchivo
     std::string texto;    // nombre de la PC, lista de números o de archivos

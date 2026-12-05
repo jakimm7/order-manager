@@ -45,6 +45,7 @@ add_library(common STATIC
     common_src/archivos.cpp
     common_src/plataforma.cpp
     common_src/vendedores.cpp
+    common_src/catalogo.cpp
     common_src/importes.cpp
     common_src/actualizacion.cpp
     common_src/reporte.cpp
@@ -80,6 +81,7 @@ add_executable(servidor
     server_src/registro_usuarios.cpp
     server_src/registro_observador.cpp
     server_src/registro_compras.cpp
+    server_src/registro_catalogo.cpp
     server_src/manejador_observador.cpp
     app_src/factura_pdf.cpp
     app_src/nota_pedido.cpp
@@ -140,6 +142,7 @@ if(Qt6_FOUND)
         carga_src/pestania_usuarios.cpp
         carga_src/compras.cpp
         carga_src/reporte_pedidos.cpp
+        carga_src/configuracion_sistema.cpp
     )
     target_link_libraries(carga apps_comun Qt6::Network)
 
@@ -155,6 +158,7 @@ if(Qt6_FOUND)
         carga_src/pestania_usuarios.cpp
         carga_src/compras.cpp
         carga_src/reporte_pedidos.cpp
+        carga_src/configuracion_sistema.cpp
     )
     target_link_libraries(deposito apps_comun Qt6::Network)
 
@@ -168,6 +172,7 @@ if(Qt6_FOUND)
         carga_src/pestania_usuarios.cpp
         carga_src/compras.cpp
         carga_src/reporte_pedidos.cpp
+        carga_src/configuracion_sistema.cpp
     )
     target_link_libraries(facturacion apps_comun Qt6::Network)
 

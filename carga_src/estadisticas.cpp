@@ -17,6 +17,7 @@
 #include <cmath>
 #include <string>
 
+#include "../common_src/catalogo.h"
 #include "../common_src/importes.h"
 #include "../common_src/texto.h"
 #include "../common_src/vendedores.h"
@@ -253,17 +254,6 @@ void PestaniaRanking::llenar() {
 
 // ---------------------------------------------------------------- armadores
 
-namespace {
-
-// Apodos o nombres distintos de una misma persona (en minúsculas y sin acentos): se cuentan
-// juntos. Para agregar otro: {"apodo", "nombre"}.
-const std::map<QString, QString> MISMA_PERSONA = {
-        {"polino", "paolillo"},
-        {"ser", "sergio"},
-};
-
-}  // namespace
-
 QString nombreProlijo(const QString& nombre) {
     QString limpio = nombre.simplified();
     if (limpio != limpio.toLower() && limpio != limpio.toUpper()) {
@@ -283,9 +273,10 @@ QString claveDeNombre(const QString& nombre) {
             sinAcentos += c;
         }
     }
+    // Apodos o nombres distintos de una misma persona (pestaña Configuración): se cuentan
+    // juntos.
     QString clave = sinAcentos.simplified().toLower();
-    auto alias = MISMA_PERSONA.find(clave);
-    return alias == MISMA_PERSONA.end() ? clave : alias->second;
+    return QString::fromStdString(catalogo::nombreDeApodo(clave.toStdString()));
 }
 
 QStringList separarPersonas(const QString& texto) {
@@ -298,7 +289,7 @@ QStringList separarPersonas(const QString& texto) {
     for (const QString& parte: texto.simplified().split(separador, Qt::SkipEmptyParts)) {
         QString nombre = parte.simplified();
         QString clave = claveDeNombre(nombre);
-        // "Ser y Sergio" es una sola persona: no se le cuenta dos veces.
+        // "Juancito y Juan" (apodo y nombre) es una sola persona: no se le cuenta dos veces.
         if (!clave.isEmpty() && !claves.contains(clave)) {
             claves << clave;
             personas << nombre;
@@ -341,7 +332,7 @@ struct Registro {
     double parte = 1.0;      // lo que le toca: 1 si lo hizo solo, 1/2 si eran dos, etc.
 };
 
-// Un registro por persona: si lo hicieron varios ("Ser y Mica"), cada uno se lleva su parte.
+// Un registro por persona: si lo hicieron varios ("Ana y Juan"), cada uno se lleva su parte.
 void agregarPorPersona(std::vector<Registro>& registros, const QString& texto, int mes,
                        bool total, bool sinFecha, const Pedido& pedido) {
     QStringList personas = separarPersonas(texto);
@@ -570,7 +561,7 @@ void PestaniaPersonas::llenar() {
                                         .arg(nombreMes(mes))
                                         .arg(cantidadTexto(total))
                                         .arg(filas.size());
-    texto += " Lo que hicieron entre varios («Ser y Mica», «Frank - Ser») se reparte en partes "
+    texto += " Lo que hicieron entre varios («Ana y Juan», «Luis - Ana») se reparte en partes "
              "iguales.";
     if (sinFecha > 0) {
         texto += QString(" %1 se completaron antes de que se guardara la fecha de armado: "

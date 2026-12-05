@@ -301,7 +301,7 @@ LecturaFactura interpretarFactura(const std::string& contenido, const std::strin
         }
 
         // Razón social.
-        //  - Proforma: "CLIENTE        BAEZA, LUIS EDUARDO       LOCALIDAD ..."
+        //  - Proforma: "CLIENTE        PEREZ, JUAN CARLOS        LOCALIDAD ..."
         //  - Factura: la primera línea del cliente, después de los datos de la empresa
         //    (que terminan con "Inicio de Actividades", el mail y "IVA: ...").
         std::string recortada = texto::recortar(linea);

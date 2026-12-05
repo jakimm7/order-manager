@@ -83,15 +83,19 @@ public slots:
     // CrearFactura, ActualizarFactura o EliminarFactura. Responde con `respuestaRecibida`.
     void ejecutarFactura(quint64 idSolicitud, Operacion operacion, const Factura& factura);
 
-    // CambiarContrasenia (la propia: `usuario` vacío) o ResetearContrasenia (de `usuario`).
-    // Responde con `respuestaRecibida`.
     // Observador de facturas: RegistrarObservador (texto = nombre de la PC), impagas
     // anteriores, estado y archivos vistos. Responde con respuestaRecibida (el mensaje trae
     // lo pedido: la clave, la lista, el estado).
     void ejecutarObservador(quint64 idSolicitud, Operacion operacion, const QString& empresa,
                             const QString& texto);
+    // CambiarContrasenia (la propia). Responde con `respuestaRecibida`.
     void ejecutarUsuario(quint64 idSolicitud, Operacion operacion, const QString& usuario,
                          const QString& actual, const QString& nueva);
+
+    // PedirCatalogo, o una de ProtocoloClient::administrar. Responde con `respuestaRecibida`
+    // (PedirCatalogo: el mensaje trae el catálogo).
+    void ejecutarAdministracion(quint64 idSolicitud, Operacion operacion, const QString& usuario,
+                                const QString& contrasenia, const QString& texto);
 
     // Lista de usuarios (sólo el administrador). Responde con `usuariosRecibidos`.
     void listarUsuarios(quint64 idSolicitud);
@@ -248,10 +252,15 @@ public:
                          const QByteArray& pdf = QByteArray());
     quint64 pedirPdfCompra(quint32 idCompra);
 
-    // Usuarios: cambiar la propia contraseña, resetear la de otro (administrador) y pedir la
-    // lista (administrador, llega en `usuariosRecibidos`).
+    // Usuarios: cambiar la propia contraseña y pedir la lista (administrador, llega en
+    // `usuariosRecibidos`).
     quint64 cambiarContrasenia(const QString& actual, const QString& nueva);
-    quint64 resetearContrasenia(const QString& usuario);
+
+    // Catálogo de empresas y vendedores (llega en `respuestaRecibida`, en el mensaje) y
+    // operaciones del administrador (ver ProtocoloClient::administrar).
+    quint64 pedirCatalogo();
+    quint64 administrar(Operacion operacion, const QString& usuario,
+                        const QString& contrasenia = QString(), const QString& texto = QString());
     // Ver Conexion::ejecutarObservador.
     // Los pedidos archivados (llegan en `archivadosRecibidos`).
     quint64 pedirArchivados();

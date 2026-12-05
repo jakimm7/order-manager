@@ -23,7 +23,7 @@ struct NotaPedido {
 };
 
 /*
- * Lee una nota de pedido con el formato de FERRECENTRO SRL (PDF, o .txt ya extraído con
+ * Lee una nota de pedido con el formato del sistema de gestión (PDF, o .txt ya extraído con
  * `pdftotext -layout`). Sólo toma número de NP, fecha, razón social, vendedor, orden de
  * compra y el SUBTOTAL (monto neto).
  *

@@ -454,6 +454,17 @@ Comando ProtocoloServer::recibirComando() {
             break;
         case Operacion::EstadoObservadores:
         case Operacion::ListarArchivados:
+        case Operacion::PedirCatalogo:
+            break;
+        case Operacion::ConfiguracionInicial:
+        case Operacion::GuardarCatalogo:
+        case Operacion::CrearUsuario:
+        case Operacion::EliminarUsuario:
+        case Operacion::CambiarRolUsuario:
+        case Operacion::ResetearConTemporal:
+            comando.usuario = leerString();
+            comando.contrasenia = leerString();
+            comando.texto = leerString();
             break;
         default:
             throw std::runtime_error("Código de operación desconocido: " +
@@ -771,12 +782,6 @@ Respuesta ProtocoloClient::cambiarContrasenia(const std::string& usuario, const 
     return recibirRespuesta();
 }
 
-Respuesta ProtocoloClient::resetearContrasenia(const std::string& usuario) {
-    enviarCadena1Byte(static_cast<uint8_t>(Operacion::ResetearContrasenia));
-    enviarString(usuario);
-    return recibirRespuesta();
-}
-
 CambiosPedidos ProtocoloClient::listarCambios(uint32_t versionConocida) {
     enviarCadena1Byte(static_cast<uint8_t>(Operacion::ListarCambios));
     enviarCadena4Bytes(versionConocida);
@@ -889,6 +894,31 @@ Respuesta ProtocoloClient::operacionConTexto(Operacion operacion, const std::str
         default:
             throw std::invalid_argument("Operación sin texto.");
     }
+    return recibirRespuesta();
+}
+
+Respuesta ProtocoloClient::pedirCatalogo() {
+    enviarCadena1Byte(static_cast<uint8_t>(Operacion::PedirCatalogo));
+    return recibirRespuesta();
+}
+
+Respuesta ProtocoloClient::administrar(Operacion operacion, const std::string& usuario,
+                                       const std::string& contrasenia, const std::string& texto) {
+    switch (operacion) {
+        case Operacion::ConfiguracionInicial:
+        case Operacion::GuardarCatalogo:
+        case Operacion::CrearUsuario:
+        case Operacion::EliminarUsuario:
+        case Operacion::CambiarRolUsuario:
+        case Operacion::ResetearConTemporal:
+            break;
+        default:
+            throw std::invalid_argument("Operación de administración inválida.");
+    }
+    enviarCadena1Byte(static_cast<uint8_t>(operacion));
+    enviarString(usuario);
+    enviarString(contrasenia);
+    enviarString(texto);
     return recibirRespuesta();
 }
 

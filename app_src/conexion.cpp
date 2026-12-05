@@ -221,6 +221,13 @@ void Conexion::ejecutar(quint64 idSolicitud, Operacion operacion, const Pedido& 
             case Operacion::PedirPdfCompra:
             case Operacion::PedirDatosReporte:
             case Operacion::GuardarDatosReporte:
+            case Operacion::PedirCatalogo:
+            case Operacion::ConfiguracionInicial:
+            case Operacion::GuardarCatalogo:
+            case Operacion::CrearUsuario:
+            case Operacion::EliminarUsuario:
+            case Operacion::CambiarRolUsuario:
+            case Operacion::ResetearConTemporal:
                 // Listar se hace solo (y EsperarCambios lo hace el Vigilante); las notas van
                 // por subirNota / pedirNota.
                 refrescar();
@@ -323,7 +330,7 @@ void Conexion::ejecutarFactura(quint64 idSolicitud, Operacion operacion, const F
     }
 }
 
-void Conexion::ejecutarUsuario(quint64 idSolicitud, Operacion operacion, const QString& otro,
+void Conexion::ejecutarUsuario(quint64 idSolicitud, Operacion operacion, const QString& /*usuario*/,
                                const QString& actual, const QString& nueva) {
     if (!conectar()) {
         emit respuestaRecibida(idSolicitud, false,
@@ -338,8 +345,6 @@ void Conexion::ejecutarUsuario(quint64 idSolicitud, Operacion operacion, const Q
             if (respuesta.exito) {
                 contrasenia = nueva.toStdString();  // para las próximas reconexiones
             }
-        } else if (operacion == Operacion::ResetearContrasenia) {
-            respuesta = protocolo->resetearContrasenia(otro.toStdString());
         } else {
             return;
         }
@@ -350,6 +355,32 @@ void Conexion::ejecutarUsuario(quint64 idSolicitud, Operacion operacion, const Q
     }
     emit respuestaRecibida(idSolicitud, respuesta.exito, QString::fromStdString(respuesta.mensaje),
                            0);
+}
+
+void Conexion::ejecutarAdministracion(quint64 idSolicitud, Operacion operacion,
+                                      const QString& otro, const QString& clave,
+                                      const QString& texto) {
+    if (!conectar()) {
+        emit respuestaRecibida(idSolicitud, false,
+                               "No hay conexión con el servidor (" + servidor() + ").", 0);
+        return;
+    }
+    Respuesta respuesta;
+    try {
+        respuesta = operacion == Operacion::PedirCatalogo
+                            ? protocolo->pedirCatalogo()
+                            : protocolo->administrar(operacion, otro.toStdString(),
+                                                     clave.toStdString(), texto.toStdString());
+    } catch (const std::invalid_argument& e) {
+        emit respuestaRecibida(idSolicitud, false, QString::fromUtf8(e.what()), 0);
+        return;
+    } catch (const std::exception& e) {
+        desconectar(QString::fromUtf8(e.what()));
+        emit respuestaRecibida(idSolicitud, false, "Se perdió la conexión con el servidor.", 0);
+        return;
+    }
+    emit respuestaRecibida(idSolicitud, respuesta.exito, QString::fromStdString(respuesta.mensaje),
+                           respuesta.idPedido);
 }
 
 void Conexion::ejecutarObservador(quint64 idSolicitud, Operacion operacion,
@@ -798,14 +829,16 @@ quint64 ClienteServidor::operacionObservador(Operacion operacion, const QString&
     return id;
 }
 
-quint64 ClienteServidor::resetearContrasenia(const QString& usuario) {
+quint64 ClienteServidor::pedirCatalogo() { return administrar(Operacion::PedirCatalogo, QString()); }
+
+quint64 ClienteServidor::administrar(Operacion operacion, const QString& usuario,
+                                     const QString& contrasenia, const QString& texto) {
     quint64 id = proximaSolicitud++;
     Conexion* destino = conexion;
     QMetaObject::invokeMethod(
             conexion,
-            [destino, id, usuario] {
-                destino->ejecutarUsuario(id, Operacion::ResetearContrasenia, usuario, QString(),
-                                         QString());
+            [destino, id, operacion, usuario, contrasenia, texto] {
+                destino->ejecutarAdministracion(id, operacion, usuario, contrasenia, texto);
             },
             Qt::QueuedConnection);
     return id;

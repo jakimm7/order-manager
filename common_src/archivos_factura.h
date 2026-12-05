@@ -21,7 +21,7 @@ extern const char* const FECHA_INICIO;
 std::string sigla(const std::string& archivo);
 
 // Número de factura (sin punto de venta ni ceros adelante) según el nombre:
-// "FC-001000002494A_COMA..." -> "2494", "fp-x_108_baeza..." -> "108". Vacío si no se sabe.
+// "FC-001000002494A_COMA..." -> "2494", "fp-x_108_perez..." -> "108". Vacío si no se sabe.
 std::string numero(const std::string& archivo);
 
 // Números de factura de un texto pegado (de cualquier listado): "0010-00002494", "FC A 2494"
